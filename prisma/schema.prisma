@@ -1,0 +1,92 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String   @id @default(cuid())
+  githubId        String   @unique
+  username        String   @unique
+  avatarUrl       String?
+  stripeAccountId String?
+  totalEarned     Int      @default(0) // cents
+  issuesSolved    Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  claims   Claim[]
+  bounties Bounty[] @relation("PostedBy")
+}
+
+model Bounty {
+  id                    String      @id @default(cuid())
+  githubIssueUrl         String      @unique
+  githubIssueId          Int
+  repoOwner              String
+  repoName               String
+  issueNumber            Int
+  issueTitle             String
+  issueBody              String?
+  amountUsd              Int // cents
+  platformFee            Int // cents (15%)
+  netPayout              Int // cents (85%)
+  currency               String      @default("USD")
+  difficulty             Difficulty
+  type                   IssueType
+  language               String?
+  status                 BountyStatus @default(OPEN)
+  expiresAt              DateTime?
+  stripePaymentIntentId  String?
+  postedById             String
+  postedBy               User        @relation("PostedBy", fields: [postedById], references: [id])
+  claim                  Claim?
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+}
+
+model Claim {
+  id           String      @id @default(cuid())
+  bountyId     String      @unique
+  bounty       Bounty      @relation(fields: [bountyId], references: [id])
+  userId       String
+  user         User        @relation(fields: [userId], references: [id])
+  prUrl        String?
+  prNumber     Int?
+  status       ClaimStatus @default(IN_PROGRESS)
+  claimedAt    DateTime    @default(now())
+  completedAt  DateTime?
+  payoutSentAt DateTime?
+}
+
+enum BountyStatus {
+  OPEN
+  CLAIMED
+  COMPLETED
+  EXPIRED
+  CANCELLED
+}
+
+enum ClaimStatus {
+  IN_PROGRESS
+  SUBMITTED
+  APPROVED
+  PAID
+  REJECTED
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum IssueType {
+  BUG
+  FEATURE
+  PERFORMANCE
+  DX
+}
+
